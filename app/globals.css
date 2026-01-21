@@ -1,0 +1,82 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+:root {
+  /* LIGHT MODE - High-Saturation Lime/Mint & Deep Forest Text */
+  /* Background is now a visible, fresh Lime-Mint (not just off-white) */
+  --background: oklch(98% 0.04 155);
+  /* Text is now a "Midnight Forest" green for better readability */
+  --foreground: oklch(12% 0.05 160);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(12% 0.05 160);
+
+  /* Primary is a punchy, professional Emerald */
+  --primary: oklch(50% 0.16 160);
+  --primary-foreground: oklch(99% 0 0);
+
+  /* Secondary/Muted are noticeably greenier */
+  --secondary: oklch(94% 0.06 155);
+  --secondary-foreground: oklch(15% 0.06 160);
+
+  --muted: oklch(96% 0.04 155);
+  --muted-foreground: oklch(30% 0.05 160);
+
+  /* Borders are a darker sage to define the lime background */
+  --border: oklch(88% 0.06 155);
+  --input: oklch(88% 0.06 155);
+  --ring: oklch(50% 0.16 160);
+}
+
+.dark {
+  /* DEEP DARK MODE - Remains Signature Deep Forest & Gold */
+  --background: #021a15;
+  --foreground: oklch(95% 0.01 165);
+
+  --card: #0a2e25;
+  --card-foreground: #dcbb78;
+
+  --primary: #dcbb78;
+  --primary-foreground: #021a15;
+
+  --secondary: #113d32;
+  --secondary-foreground: #dcbb78;
+
+  --muted: #0d382e;
+  --muted-foreground: oklch(75% 0.03 165);
+
+  --border: rgba(220, 187, 120, 0.2);
+  --input: rgba(255, 255, 255, 0.05);
+  --ring: #dcbb78;
+}
+
+@layer base {
+  * {
+    @apply border-border transition-colors duration-200;
+  }
+  body {
+    /* Subtle gradient to make the lime background feel premium */
+    @apply bg-background text-foreground antialiased bg-linear-to-br from-background to-secondary/30;
+  }
+}
