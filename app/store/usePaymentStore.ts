@@ -16,7 +16,10 @@ interface PaymentState {
   isLoading: boolean;
   error: string | null;
 
+  fetchPaymentsByClient: (clientId: string) => Promise<void>;
+
   fetchPaymentsByCase: (caseId: string) => Promise<void>;
+  fetchClinicHistory: (clientId: string, caseIds: string[]) => Promise<void>;
   addPaymentRecord: (paymentData: Omit<Payment, "$id">) => Promise<void>;
   // CHANGE THIS LINE:
   deletePayment: (paymentId: string, caseId: string) => Promise<void>;
@@ -36,6 +39,79 @@ export const usePaymentStore = create<PaymentState>((set, get) => ({
    * Fetches all ledger entries for a specific case
    * Ordered by date descending (newest first)
    */
+  fetchPaymentsByClient: async (clientId: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await databases.listDocuments(
+        DATABASE_ID!,
+        PAYMENTS_COLLECTION_ID!,
+        [
+          Query.equal("clientId", clientId), // Ensure this field exists in Appwrite
+          Query.orderDesc("date"),
+          Query.limit(PAYMENT_LIMIT),
+        ],
+      );
+
+      const docs = response.documents as unknown as Payment[];
+
+      set((state) => ({
+        // We can store client payments under a unique key like `client_ID`
+        payments: {
+          ...state.payments,
+          [`client_${clientId}`]: docs,
+        },
+      }));
+    } catch (err: any) {
+      set({ error: err.message });
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  fetchClinicHistory: async (clientId: string, caseIds: string[]) => {
+    set({ isLoading: true, error: null });
+    try {
+      // 1. Fetch Global Clinic Payments (where clientId matches)
+      const globalRes = await databases.listDocuments(
+        DATABASE_ID!,
+        PAYMENTS_COLLECTION_ID!,
+        [Query.equal("clientId", clientId)],
+      );
+
+      // 2. Fetch Case-Specific Payments (using the list of Case IDs)
+      let caseResDocs: any[] = [];
+      if (caseIds.length > 0) {
+        const caseRes = await databases.listDocuments(
+          DATABASE_ID!,
+          PAYMENTS_COLLECTION_ID!,
+          [Query.equal("caseId", caseIds)], // Appwrite allows passing an array to Query.equal
+        );
+        caseResDocs = caseRes.documents;
+      }
+
+      // 3. Combine, Remove Duplicates (by $id), and Sort by Date
+      const combined = [...globalRes.documents, ...caseResDocs];
+      const uniquePayments = Array.from(
+        new Map(combined.map((item) => [item["$id"], item])).values(),
+      );
+
+      const sortedDocs = (uniquePayments as unknown as Payment[]).sort(
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+      );
+
+      set((state) => ({
+        payments: {
+          ...state.payments,
+          [`history_${clientId}`]: sortedDocs,
+        },
+      }));
+    } catch (err: any) {
+      set({ error: err.message });
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
   fetchPaymentsByCase: async (caseId: string) => {
     set({ isLoading: true, error: null });
     try {
@@ -46,7 +122,7 @@ export const usePaymentStore = create<PaymentState>((set, get) => ({
           Query.equal("caseId", caseId),
           Query.orderDesc("date"), // Ledger style: newest at the top
           Query.limit(PAYMENT_LIMIT),
-        ]
+        ],
       );
 
       const docs = response.documents as unknown as Payment[];
@@ -88,7 +164,7 @@ export const usePaymentStore = create<PaymentState>((set, get) => ({
         DATABASE_ID!,
         PAYMENTS_COLLECTION_ID!,
         ID.unique(),
-        payload
+        payload,
       );
 
       const createdPayment = newDoc as unknown as Payment;
@@ -119,7 +195,7 @@ export const usePaymentStore = create<PaymentState>((set, get) => ({
       await databases.deleteDocument(
         DATABASE_ID!,
         PAYMENTS_COLLECTION_ID!,
-        paymentId
+        paymentId,
       );
 
       // 2. Update local state
@@ -127,7 +203,7 @@ export const usePaymentStore = create<PaymentState>((set, get) => ({
         payments: {
           ...state.payments,
           [caseId]: state.payments[caseId].filter(
-            (p: any) => p.$id !== paymentId
+            (p: any) => p.$id !== paymentId,
           ),
         },
       }));

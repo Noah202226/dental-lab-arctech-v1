@@ -14,6 +14,7 @@ import {
   Trash2,
   Wallet,
   X,
+  Receipt,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AddCaseModal } from "./utils/AddCaseModal";
@@ -23,6 +24,7 @@ import { usePaymentStore } from "@/app/store/usePaymentStore";
 import { CaseDetailsModal } from "./utils/CaseDetailsModal";
 
 import XLSX from "xlsx-js-style"; // Ensure this is installed
+import { PaymentHistoryModal } from "./PaymentHistoryModal";
 
 // --- RESPONSIVE TABLE SKELETON ---
 function TableSkeleton() {
@@ -63,12 +65,40 @@ export function ClientCasesModal({
   onClose: () => void;
   onNewCase: () => void;
 }) {
-  const { cases, fetchCasesByClient } = useCaseStore();
+  const { cases, fetchCasesByClient, addClinicWidePayment, isLoading } =
+    useCaseStore();
   const [searchQuery, setSearchQuery] = useState("");
 
   const { updateClient, isLoading: isClientLoading } = useClientStore();
   const { addToast } = useToastStore();
 
+  const [globalAmount, setGlobalAmount] = useState("");
+  const [globalDate, setGlobalDate] = useState(
+    new Date().toISOString().split("T")[0],
+  );
+  const {
+    payments,
+    fetchPaymentsByClient,
+    fetchClinicHistory,
+    isLoading: isPaymentLoading,
+  } = usePaymentStore();
+
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+
+  useEffect(() => {
+    if (client?.$id && cases.length >= 0) {
+      // Extract all case IDs for this client
+      const caseIds = cases.map((c) => c.$id);
+      fetchClinicHistory(client.$id, caseIds);
+    }
+  }, [client.$id, cases]);
+
+  // Access the data using the unique key we created
+  // Retrieve the specific history for this client from the record object
+  const history = useMemo(
+    () => payments[`history_${client?.$id}`] || [],
+    [payments, client?.$id],
+  );
   // --- NEW STATE FOR EDITING CLIENT ---
   const [isEditingClient, setIsEditingClient] = useState(false);
   const [editFormData, setEditFormData] = useState({
@@ -281,6 +311,27 @@ export function ClientCasesModal({
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Client Statement");
     XLSX.writeFile(wb, fileName);
+  };
+
+  const handleApplyGlobalPayment = async () => {
+    const amount = Number(globalAmount);
+    if (amount <= 0) {
+      addToast("Please enter a valid amount", "error");
+      return;
+    }
+
+    try {
+      // Pass the selected date to the store
+      await addClinicWidePayment(client.$id, amount, globalDate);
+
+      setGlobalAmount("");
+      addToast(
+        `₱${amount.toLocaleString()} applied for date: ${globalDate}`,
+        "success",
+      );
+    } catch (err) {
+      addToast("Failed to process payment", "error");
+    }
   };
 
   return (
@@ -523,6 +574,63 @@ export function ClientCasesModal({
             </p>
           </div>
 
+          <div className="flex flex-wrap md:flex-nowrap gap-3 items-end">
+            {/* Date Selection */}
+            <div className="flex flex-col gap-2">
+              <label className="text-[9px] font-black uppercase text-muted-foreground tracking-widest ml-1">
+                Payment Date
+              </label>
+              <input
+                type="date"
+                value={globalDate}
+                onChange={(e) => setGlobalDate(e.target.value)}
+                className="bg-background border border-border rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+
+            {/* Amount Input */}
+            <div className="flex flex-col gap-2">
+              <label className="text-[9px] font-black uppercase text-muted-foreground tracking-widest ml-1">
+                Amount to Post
+              </label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
+                  ₱
+                </span>
+                <input
+                  type="number"
+                  placeholder="0.00"
+                  value={globalAmount}
+                  onChange={(e) => setGlobalAmount(e.target.value)}
+                  className="bg-background border border-border rounded-xl pl-8 pr-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/40 w-40"
+                />
+              </div>
+            </div>
+
+            <button
+              onClick={handleApplyGlobalPayment}
+              disabled={isLoading || !globalAmount}
+              className="bg-primary text-white h-[46px] px-8 rounded-xl text-[10px] font-black uppercase hover:brightness-110 disabled:opacity-50 transition-all flex items-center gap-2"
+            >
+              {isLoading ? (
+                <Loader2 className="animate-spin" size={14} />
+              ) : (
+                <Wallet size={14} />
+              )}
+              Apply to Total
+            </button>
+
+            <button
+              onClick={() => setIsHistoryOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition-all"
+            >
+              <Receipt size={16} />
+              <span className="text-[10px] font-black uppercase">
+                View Ledger
+              </span>
+            </button>
+          </div>
+
           <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
             <div className="bg-emerald-500/5 px-6 py-3 rounded-2xl border border-emerald-500/10 w-full md:w-auto text-right">
               <p className="text-emerald-600/40 text-[7px] uppercase font-black tracking-widest mb-1">
@@ -546,6 +654,7 @@ export function ClientCasesModal({
                 })}
               </p>
             </div>
+
             <div className="bg-background px-8 py-3 rounded-2xl border border-primary/20 w-full md:w-auto text-right shadow-2xl">
               <p className="text-foreground/40 text-[8px] uppercase font-black tracking-[0.2em] mb-1">
                 Grand Total Billing
@@ -560,6 +669,12 @@ export function ClientCasesModal({
           </div>
         </div>
       </div>
+
+      <PaymentHistoryModal
+        client={client}
+        isOpen={isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+      />
     </div>
   );
 }
@@ -576,7 +691,7 @@ function CaseRow({
   dueDate, // Add this
 }: any) {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const { updateCase } = useCaseStore();
+  const { updateCase, addClinicWidePayment } = useCaseStore();
   const { payments, fetchPaymentsByCase, addPaymentRecord, deletePayment } =
     usePaymentStore();
 
@@ -847,7 +962,7 @@ function CaseRow({
 function OverviewView({ onAddPartner }: { onAddPartner: () => void }) {
   const [isAddCaseOpen, setIsAddCaseOpen] = useState(false);
   const { clients, fetchClients, isLoading } = useClientStore();
-  const { cases, fetchCasesByClient } = useCaseStore();
+  const { cases, fetchCasesByClient, addClinicWidePayment } = useCaseStore();
   const [selectedClient, setSelectedClient] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 

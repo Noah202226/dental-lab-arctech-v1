@@ -22,10 +22,16 @@ interface CaseState {
   addCase: (data: CaseData) => Promise<void>;
   updateCase: (
     documentId: string,
-    data: Partial<Models.Document> & Record<string, any>
+    data: Partial<Models.Document> & Record<string, any>,
   ) => Promise<void>;
   deleteCase: (documentId: string) => Promise<void>;
   deletingId: string | null;
+
+  addClinicWidePayment: (
+    clientId: string,
+    totalAmount: number,
+    paymentDate: string,
+  ) => Promise<void>;
 }
 
 const DATABASE_ID = process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID!;
@@ -52,7 +58,7 @@ export const useCaseStore = create<CaseState>((set, get) => ({
       const response = await databases.listDocuments(
         DATABASE_ID,
         COLLECTION_ID,
-        queries
+        queries,
       );
 
       set({ cases: response.documents });
@@ -71,7 +77,7 @@ export const useCaseStore = create<CaseState>((set, get) => ({
         DATABASE_ID,
         COLLECTION_ID,
         ID.unique(),
-        caseData
+        caseData,
       );
 
       // Update local state so the table refreshes instantly
@@ -87,7 +93,7 @@ export const useCaseStore = create<CaseState>((set, get) => ({
   // UPDATE: Modify an existing record
   updateCase: async (
     documentId: string,
-    data: (Partial<Models.Document> & Record<string, any>) | undefined
+    data: (Partial<Models.Document> & Record<string, any>) | undefined,
   ) => {
     set({ isLoading: true });
     try {
@@ -95,7 +101,7 @@ export const useCaseStore = create<CaseState>((set, get) => ({
         DATABASE_ID,
         COLLECTION_ID,
         documentId,
-        data
+        data,
       );
 
       // Update local state: find the case and replace it
@@ -122,7 +128,7 @@ export const useCaseStore = create<CaseState>((set, get) => ({
       await databases.deleteDocument(
         DATABASE_ID,
         COLLECTION_ID,
-        documentId // This must be the Appwrite $id string
+        documentId, // This must be the Appwrite $id string
       );
 
       set({
@@ -131,6 +137,63 @@ export const useCaseStore = create<CaseState>((set, get) => ({
     } catch (error) {
       console.error("Delete Error:", error);
       throw error;
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  // Update the implementation
+  addClinicWidePayment: async (
+    clientId: string,
+    totalAmount: number,
+    paymentDate: string,
+  ) => {
+    set({ isLoading: true });
+    try {
+      // 1. Get cases to update balances
+      const pendingCases = get()
+        .cases.filter((c) => c.clientId === clientId && c.status !== "paid")
+        .sort(
+          (a, b) => new Date(a.dateIn).getTime() - new Date(b.dateIn).getTime(),
+        );
+
+      let remainingPayment = totalAmount;
+
+      for (const caseItem of pendingCases) {
+        if (remainingPayment <= 0) break;
+        const currentPaid = Number(caseItem.paidAmount) || 0;
+        const totalCost = Number(caseItem.price) || 0;
+        const amountOwed = totalCost - currentPaid;
+
+        const paymentToApply = Math.min(remainingPayment, amountOwed);
+
+        await databases.updateDocument(
+          DATABASE_ID,
+          COLLECTION_ID,
+          caseItem.$id,
+          {
+            paidAmount: currentPaid + paymentToApply,
+            status:
+              currentPaid + paymentToApply >= totalCost ? "paid" : "partial",
+          },
+        );
+        remainingPayment -= paymentToApply;
+      }
+
+      // 2. Create ONE master payment record using your schema fields
+      await databases.createDocument(DATABASE_ID, "payments", ID.unique(), {
+        amount: totalAmount, // integer in your schema
+        date: paymentDate, // string in your schema
+        note: "Global Clinic Payment",
+        method: "Cash", // matches your 'method' column
+        receivedBy: "Admin", // matches your 'receivedBy' column
+        clientId: clientId, // NEW COLUMN RECOMMENDED
+        caseId: "GLOBAL_PAYMENT", // Placeholder since it's required in your screenshot
+      });
+
+      await get().fetchCasesByClient(clientId);
+    } catch (error) {
+      console.error(error);
     } finally {
       set({ isLoading: false });
     }

@@ -66,7 +66,7 @@ export function AddCaseModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-100 flex items-center justify-center p-4">
       {/* Backdrop - Adapts to theme brightness */}
       <div
         className="absolute inset-0 bg-slate-900/40 dark:bg-[#020817]/80 backdrop-blur-md dark:backdrop-blur-xl"
@@ -168,7 +168,7 @@ export function AddCaseModal({
                 size={14}
               />
               <textarea
-                className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/5 rounded-2xl pl-11 pr-4 py-4 text-sm text-slate-900 dark:text-white focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/20 outline-none min-h-[100px] resize-none transition-all"
+                className="w-full bg-slate-50 dark:bg-white/3 border border-slate-200 dark:border-white/5 rounded-2xl pl-11 pr-4 py-4 text-sm text-slate-900 dark:text-white focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/20 outline-none min-h-[100px] resize-none transition-all"
                 placeholder="Specify technical details..."
                 onChange={(e) =>
                   setFormData({ ...formData, instruction: e.target.value })
@@ -242,7 +242,7 @@ function InputField({
           required
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/5 rounded-xl pl-11 pr-4 py-4 text-sm text-slate-900 dark:text-white focus:border-emerald-500/50 outline-none transition-all scheme-light dark:scheme-dark"
+          className="w-full bg-slate-50 dark:bg-white/3 border border-slate-200 dark:border-white/5 rounded-xl pl-11 pr-4 py-4 text-sm text-slate-900 dark:text-white focus:border-emerald-500/50 outline-none transition-all scheme-light dark:scheme-dark"
         />
       </div>
     </div>

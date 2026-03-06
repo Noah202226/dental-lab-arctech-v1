@@ -187,7 +187,7 @@ export function CaseDetailsModal(props: CaseDetailsModalProps) {
                     Lab Instructions
                   </label>
                   <textarea
-                    className="flex-1 min-h-[150px] w-full bg-background border border-border rounded-[2rem] p-6 text-sm italic font-serif outline-none focus:ring-2 focus:ring-primary/40 transition-all"
+                    className="flex-1 min-h-[150px] w-full bg-background border border-border rounded-4xl p-6 text-sm italic font-serif outline-none focus:ring-2 focus:ring-primary/40 transition-all"
                     value={editData.instruction}
                     onChange={(e) =>
                       setEditData({ ...editData, instruction: e.target.value })
